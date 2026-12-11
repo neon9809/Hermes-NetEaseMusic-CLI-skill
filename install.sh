@@ -115,6 +115,19 @@ os.chmod(path, 0o600)
 print("写入", path)
 PY
 
+# ── register with the speaker daemon's service hub (hermes-minitoo ≥ 0.1.9), if present ──
+if curl -sf -m 3 http://127.0.0.1:8765/health >/dev/null 2>&1; then
+  say "检测到音箱守护进程（127.0.0.1:8765）— 注册 ncm-web 为受管服务"
+  PYBIN="$(command -v python3 || echo /usr/bin/python3)"
+  if curl -s -m 10 -X POST http://127.0.0.1:8765/services/register \
+      -H 'Content-Type: application/json' \
+      -d "{\"name\":\"ncm-web\",\"cmd\":[\"$PYBIN\",\"$REPO/scripts/ncm-web.py\"],\"health\":\"http://127.0.0.1:$PORT/api/state\",\"port\":$PORT,\"autostart\":true,\"url\":\"http://127.0.0.1:$PORT/\",\"note\":\"网易云音乐网页端 + API\"}" >/dev/null; then
+    say "已注册：开机自启与崩溃恢复由音箱守护进程接管（launchd agent 可不再需要）"
+  else
+    warn "注册失败——音箱守护进程可能 < 0.1.9。仍可用 ~/.ncm-web/config.json 的 service.cmd 兜底"
+  fi
+fi
+
 # ── launchd agent (macOS) ──
 if [ "$DO_AGENT" = 1 ]; then
   if [ "$(uname -s)" != Darwin ]; then

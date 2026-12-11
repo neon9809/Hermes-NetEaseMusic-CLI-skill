@@ -49,6 +49,8 @@ cd Hermes-NetEaseMusic-CLI-skill
 
 非交互：`NCM_BACKEND=community NCM_HOST=0.0.0.0 NCM_SKILL=1 ./install.sh -y`
 
+**音箱生态**：如果装了 [hermes-minitoo](https://github.com/neon9809/hermes-minitoo) ≥ 0.1.9（音箱状态屏守护进程），install.sh 会检测到它并把 ncm-web 注册进它的服务中枢——开机拉起、崩溃自动恢复、`minitoo.py services --start/--stop ncm-web` 都归它管，launchd agent 这步就可以省了。
+
 ### 登录
 
 打开 `http://127.0.0.1:8766/` → 左下「后端与账号」→ **扫码登录 / 换账号**（用网易云音乐 App 扫）。两个后端的登录态互相独立：
