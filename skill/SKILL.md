@@ -48,6 +48,8 @@ ncm.py now                  # 一条命令同时检查服务和播放状态
 
 服务没起时 `ncm.py` 会按 `~/.ncm-web/config.json` 的 `service.cmd` 自己拉起（install.sh 会写这一项）；起不来就 `python3 <repo>/scripts/ncm-web.py`（或 launchd 的 `ncm-web` agent）。**不要自己拼 curl 去 Play，先跑 `ncm.py`。**
 
+本机的 ncm-web 已写入音箱守护进程的服务注册表（`~/.hermes/minitoo-services.json`）：守护进程升级到 0.1.9+ 并重启后，开机拉起/崩溃恢复/`minitoo.py services --start|--stop ncm-web` 即由它接管（接口见 divoom-minitoo 技能的 `references/service-hub.md`）。
+
 ## 点歌：一律用 ncm.py
 
 ```bash
