@@ -1,0 +1,12 @@
+# runtime / local state
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# per-machine screenshots that are not part of the docs
+/shot*.png
+
+# OS
+.DS_Store
+Thumbs.db

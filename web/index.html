@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网易云 · ncm-web</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --line: #2a2f3a;
+    --fg: #e8eaf0; --muted: #8a91a0; --red: #e53935; --red2: #ff5a5f;
+    --green: #34c77b; --amber: #f2b736; --radius: 12px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f5f6f8; --panel: #fff; --panel2: #f0f2f6; --line: #e2e5ec; --fg: #1c1f26; --muted: #6b7280; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 14px/1.45 -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  input { font: inherit; color: inherit; }
+  ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+
+  .app { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 1fr auto; height: 100%; }
+  @media (max-width: 760px) { .app { grid-template-columns: 1fr; } .side { display: none; } }
+
+  /* sidebar */
+  .side { background: var(--panel); border-right: 1px solid var(--line); padding: 18px 12px; overflow-y: auto; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 16px; }
+  .brand .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--red), var(--red2));
+                 display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 18px; }
+  .brand b { font-size: 15px; } .brand small { display: block; color: var(--muted); font-size: 11px; }
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav .h { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 14px 10px 6px; }
+  .nav button { text-align: left; padding: 9px 10px; border-radius: 8px; color: var(--fg); display: flex; gap: 10px; align-items: center; }
+  .nav button:hover { background: var(--panel2); }
+  .nav button.on { background: var(--panel2); color: var(--red); font-weight: 600; }
+  .nav .ico { width: 18px; text-align: center; opacity: .85; }
+  .nav .sub { font-size: 11px; color: var(--muted); margin-left: auto; }
+  .side .foot { margin-top: 20px; padding: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.7; }
+  .side .foot .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; vertical-align: middle; }
+  .side .foot .dot.ok { background: var(--green); } .side .foot .dot.warn { background: var(--amber); }
+
+  /* main */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .topbar .title { font-weight: 600; font-size: 15px; min-width: 90px; }
+  .search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 6px 6px 14px; }
+  .search:focus-within { border-color: var(--red); }
+  .search input { flex: 1; background: none; border: 0; outline: 0; }
+  .search .go { background: var(--red); color: #fff; border-radius: 999px; padding: 6px 14px; }
+  .search .go:hover { background: var(--red2); }
+  .content { flex: 1; overflow-y: auto; padding: 20px; min-height: 0; }
+  .content h2 { margin: 0 0 4px; font-size: 20px; }
+  .content .desc { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+  .content h2 .pill { font-size: 11px; font-weight: 500; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }
+
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+  .btn.primary:hover { background: var(--red2); }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .btn.on { border-color: var(--red); color: var(--red); }
+
+  /* song table */
+  .songs { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .srow { display: grid; grid-template-columns: 36px 1fr 160px 60px 110px; gap: 10px; align-items: center;
+          padding: 9px 14px; border-bottom: 1px solid var(--line); }
+  .srow:last-child { border-bottom: 0; }
+  .srow.head { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; background: var(--panel2); }
+  .srow:not(.head):hover { background: var(--panel2); }
+  .srow.playing .n { color: var(--red); }
+  .srow.playing .name { color: var(--red); }
+  .srow .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .srow .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .srow .name .cov { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; margin-right: 10px; vertical-align: middle; background: var(--panel2); }
+  .srow .name .lk { font-size: 11px; color: var(--muted); margin-left: 6px; }
+  .srow .name .lk.liked { color: var(--red); }
+  .srow .ar, .srow .al { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .srow .du { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .srow .act { display: flex; gap: 4px; justify-content: flex-end; opacity: .35; transition: opacity .12s; }
+  .srow:hover .act, .srow.playing .act { opacity: 1; }
+  .srow .act button { padding: 4px 7px; border-radius: 6px; font-size: 12px; }
+  .srow .act button:hover { background: var(--line); }
+  .srow.dim .name, .srow.dim .ar { color: var(--muted); }
+  .srow.dim .name { text-decoration: line-through; opacity: .7; }
+  @media (max-width: 760px) { .srow { grid-template-columns: 28px 1fr 52px; } .srow .ar, .srow .al, .srow .act { display: none; } }
+
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--panel2); }
+  .card .b { padding: 10px 12px 12px; }
+  .card .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .s { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .card .p { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .card .p button { background: var(--red); color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+  .card .p button:hover { background: var(--red2); }
+
+  /* player bar */
+  .player { grid-column: 1 / -1; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 20px;
+            display: grid; grid-template-columns: 260px 1fr 260px; gap: 16px; align-items: center; }
+  @media (max-width: 900px) { .player { grid-template-columns: 1fr; gap: 8px; } }
+  .np { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .np img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--panel2); }
+  .np .t { overflow: hidden; }
+  .np .t b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .np .t small { color: var(--muted); }
+  .np .t a { text-decoration: none; }
+  .ctr { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .ctr .btns { display: flex; gap: 6px; align-items: center; }
+  .ctr .btns button { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; }
+  .ctr .btns button:hover { background: var(--panel2); }
+  .ctr .btns .play { width: 44px; height: 44px; background: var(--red); color: #fff; }
+  .ctr .btns .play:hover { background: var(--red2); }
+  .ctr .btns .mode.on { color: var(--red); }
+  .seek { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 620px; }
+  .seek .bar { flex: 1; height: 4px; background: var(--line); border-radius: 2px; position: relative; }
+  .seek .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--red); border-radius: 2px; width: 0; }
+  .seek .tm { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 38px; text-align: center; }
+  .right { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  .vol { display: flex; align-items: center; gap: 6px; }
+  .vol input { width: 100px; accent-color: var(--red); }
+  .modes { display: flex; gap: 4px; }
+  .modes button { padding: 5px 8px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+  .modes button:hover { background: var(--panel2); }
+  .modes button.on { color: var(--red); background: var(--panel2); }
+  .spk { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .spk .d { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); margin-right: 4px; vertical-align: middle; }
+  .spk .d.ok { background: var(--green); } .spk .d.hold { background: var(--amber); }
+
+  /* backend / account */
+  .cards { display: grid; gap: 12px; max-width: 860px; }
+  .opt { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .opt.on { border-color: var(--red); }
+  .opt .h { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .opt .h .tag { font-size: 11px; font-weight: 500; color: #fff; background: var(--red); border-radius: 999px; padding: 1px 8px; }
+  .opt .s { color: var(--muted); font-size: 12.5px; margin: 6px 0 8px; line-height: 1.65; }
+  .opt .acct { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .opt .acct img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
+  .opt .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .qr { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .qr img { width: 168px; height: 168px; border-radius: 10px; background: #fff; padding: 6px; }
+  .qr .st { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+  .acctline { font-size: 11px; color: var(--muted); line-height: 1.7; }
+  .acctline b { color: var(--fg); font-weight: 600; }
+  .acctline .d { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); margin-right: 5px; vertical-align: middle; }
+  .acctline .d.ok { background: var(--green); } .acctline .d.warn { background: var(--amber); }
+
+  /* lyrics panel */
+  .lyr { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; height: calc(100vh - 230px); min-height: 260px; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
+  .lyr .ln { padding: 5px 0; color: var(--muted); font-size: 15px; transition: color .2s, transform .2s; overflow-wrap: anywhere; }
+  .lyr .ln.on { color: var(--fg); font-weight: 600; transform: scale(1.03); transform-origin: left; }
+  .lyr .ln.credit { font-size: 12px; opacity: .7; }
+  .lyr .ln .tr { font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  .lyr .none { color: var(--muted); }
+
+  /* console */
+  .console { display: flex; flex-direction: column; gap: 10px; }
+  .console .row { display: flex; gap: 8px; }
+  .console input { flex: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; outline: 0; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .console input:focus { border-color: var(--red); }
+  .console pre { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; overflow: auto; max-height: 55vh; margin: 0; font-size: 12px; color: var(--muted); }
+  .console .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .console .chips button { font-size: 12px; padding: 5px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+  .console .chips button:hover { color: var(--fg); border-color: var(--muted); }
+
+  /* toast */
+  .toast { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); background: var(--fg); color: var(--bg);
+           padding: 9px 16px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 80vw; }
+  .toast.show { opacity: 1; }
+  .toast.err { background: var(--red); color: #fff; }
+
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--red); border-radius: 50%; animation: sp .8s linear infinite; vertical-align: middle; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">♪</div><div><b>ncm-web</b><small>NetEase Cloud · local</small></div></div>
+    <nav class="nav" id="nav">
+      <div class="h">发现</div>
+      <button data-v="search"><span class="ico">🔍</span>搜索</button>
+      <button data-v="daily"><span class="ico">☀️</span>每日推荐</button>
+      <button data-v="fm"><span class="ico">📡</span>私人 FM</button>
+      <div class="h">我的</div>
+      <button data-v="liked"><span class="ico">❤️</span>红心歌单</button>
+      <button data-v="playlists"><span class="ico">📋</span>我的歌单</button>
+      <button data-v="history"><span class="ico">🕘</span>最近播放</button>
+      <div class="h">播放</div>
+      <button data-v="queue"><span class="ico">⏭️</span>播放队列 <span class="sub" id="qcount"></span></button>
+      <button data-v="lyrics"><span class="ico">词</span>歌词</button>
+      <div class="h">工具</div>
+      <button data-v="console"><span class="ico">⌨️</span>CLI 控制台</button>
+      <button data-v="settings"><span class="ico">⚙️</span>后端与账号</button>
+    </nav>
+    <div class="foot">
+      <div id="foot"><span class="dot"></span>连接中…</div>
+      <div class="acctline" id="acctline"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="title" id="vtitle">搜索</div>
+      <form class="search" id="searchform" autocomplete="off">
+        <span style="color:var(--muted)">🔍</span>
+        <input id="q" placeholder="搜歌名 / 歌手，回车播放第一个能播的版本">
+        <button class="go" type="submit">播放</button>
+      </form>
+    </div>
+
+    <section class="content" id="content"></section>
+
+    <div class="player">
+      <div class="np">
+        <img id="npimg" alt="">
+        <div class="t"><b id="npname">未在播放</b><small id="npar">—</small></div>
+      </div>
+      <div class="ctr">
+        <div class="seek"><span class="tm" id="pos">0:00</span><div class="bar" id="bar"><i id="barfill"></i></div><span class="tm" id="dur">0:00</span></div>
+        <div class="btns">
+          <button class="mode" id="mshuffle" title="随机">⇄</button>
+          <button id="bprev" title="上一首">⏮</button>
+          <button class="play" id="bplay" title="播放/暂停">▶</button>
+          <button id="bnext" title="下一首">⏭</button>
+          <button class="mode" id="mone" title="单曲循环">₁</button>
+        </div>
+      </div>
+      <div class="right">
+        <div class="modes" title="播放模式">
+          <button data-mode="list" title="列表循环">↻</button>
+          <button data-mode="one" title="单曲循环">↺1</button>
+          <button data-mode="shuffle" title="随机">⇄</button>
+        </div>
+        <div class="vol"><span style="color:var(--muted)">🔊</span><input type="range" id="vol" min="0" max="100" value="100"></div>
+        <div class="spk" id="spk"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const API = {
+  async get(p) { const r = await fetch(p); return this._j(r); },
+  async post(p, b) {
+    const r = await fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : '{}' });
+    return this._j(r);
+  },
+  async _j(r) { const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || r.statusText); return j; },
+};
+
+let view = 'search', state = null, lyric = null, timer = null, searchRows = [], viewRows = [];
+let acct = null, backendInfo = null, qrKey = null, qrTimer = null;
+const fmt = ms => { const s = Math.floor((ms || 0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmts = s => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cov = u => u ? esc(u.replace(/^http:/, 'https:').replace(/(\d+)\.jpg$/, '$1.jpg?param=200y200')) : '';
+
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', err ? 5000 : 2200);
+}
+const busy = on => { $('#vtitle').innerHTML = on ? '<span class="spin"></span>' : esc(titles[view]); };
+
+const titles = { search: '搜索', daily: '每日推荐', fm: '私人 FM', liked: '红心歌单', playlists: '我的歌单',
+                 history: '最近播放', queue: '播放队列', lyrics: '歌词', console: '控制台', settings: '后端与账号' };
+
+// Why a row can be grey depends on the backend: the official open-platform API refuses VIP /
+// single-purchase grants, the community app-protocol API only lacks genuinely dead tracks.
+const dimReason = () => (state && state.backend === 'official')
+  ? '开放平台无授权（VIP 专属 / 单曲付费曲目）— 换社区后端可播'
+  : '无音源（已下架 / 需要购买，或登录态失效）';
+
+/* ───────── song table ───────── */
+function songTable(rows, opts = {}) {
+  if (!rows.length) return '<div class="empty">空空如也</div>';
+  const head = `<div class="srow head"><div>#</div><div>歌曲</div><div>歌手</div><div>时长</div><div style="text-align:right">操作</div></div>`;
+  const body = rows.map((s, i) => {
+    const cur = state && state.title && s.name && state.title.startsWith(s.name) ? ' playing' : '';
+    const dim = s.playable === false ? ' dim' : '';
+    const liked = s.liked ? '<span class="lk liked">♥</span>' : '';
+    return `<div class="srow${cur}${dim}" data-i="${i}">
+      <div class="n">${i + 1}</div>
+      <div class="name">${cov(s.cover) ? `<img class="cov" loading="lazy" src="${cov(s.cover)}">` : ''}${esc(s.name)}${liked}
+        ${s.playable === false ? `<span class="lk" title="${esc(dimReason())}">不可播</span>` : ''}</div>
+      <div class="ar">${esc(s.artist)}</div>
+      <div class="du">${fmt(s.duration)}</div>
+      <div class="act">
+        <button data-act="play" title="播放">▶</button>
+        <button data-act="add" title="加入队列">＋</button>
+        <button data-act="like" title="红心/取消">${s.liked ? '♥' : '♡'}</button>
+        <button data-act="lyric" title="歌词">词</button>
+      </div></div>`;
+  }).join('');
+  return `<div class="songs">${head}${body}</div>`;
+}
+
+function bindSongs(container, rows) {
+  container.querySelectorAll('.srow[data-i]').forEach(el => {
+    const i = +el.dataset.i, s = rows[i];
+    el.querySelector('[data-act="play"]').onclick = async e => { e.stopPropagation(); await playSong(s); };
+    el.querySelector('[data-act="add"]').onclick = async e => { e.stopPropagation(); await API.post('/api/queue', { id: s.id, originalId: s.originalId }); toast('已加入队列'); loadQueueCount(); };
+    el.querySelector('[data-act="like"]').onclick = async e => {
+      e.stopPropagation();
+      await API.post(s.liked ? '/api/unlike' : '/api/like', { id: s.id }); s.liked = !s.liked;
+      el.querySelector('[data-act="like"]').textContent = s.liked ? '♥' : '♡';
+      toast(s.liked ? '已红心' : '已取消红心');
+    };
+    el.querySelector('[data-act="lyric"]').onclick = async e => { e.stopPropagation(); view = 'lyrics'; await render({ songId: s.id, name: s.name }); };
+    el.onclick = () => playSong(s);
+  });
+}
+
+async function playSong(s) {
+  if (s.playable === false) { toast(`「${s.name}」${dimReason()}`, true); return; }
+  busy(true);
+  try {
+    const r = await API.post('/api/play', { id: s.id, originalId: s.originalId });
+    state = r.state; paintPlayer(); toast(`▶ ${r.state.title || s.name}`); lyric = null;
+    if (view === 'lyrics') await render({});
+  } catch (e) { toast(e.message, true); }
+  busy(false);
+}
+
+/* ───────── views ───────── */
+async function render(args = {}) {
+  $('#vtitle').textContent = titles[view];
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+  const c = $('#content');
+  try {
+    if (view === 'search') {
+      const q = args.q ?? $('#q').value.trim();
+      c.innerHTML = `<h2>搜索${q ? `「${esc(q)}」` : ''}</h2><p class="desc">灰掉的是无版权/无音源，点了也放不出来。</p><div id="list"><div class="empty">${q ? '搜索中…' : '在上面输入歌名或歌手'}</div></div>`;
+      if (q) {
+        const r = await API.get('/api/search?q=' + encodeURIComponent(q) + '&limit=30'); searchRows = r.songs;
+        $('#list').innerHTML = r.songs.length ? songTable(r.songs) + `<p class="desc" style="margin-top:10px">可播 ${r.playable} / 灰 ${r.songs.length - r.playable}</p>` : '<div class="empty">没有结果</div>';
+        bindSongs($('#list'), r.songs);
+      }
+    } else if (view === 'daily') {
+      c.innerHTML = '<h2>每日推荐</h2><p class="desc">根据你的口味，每天更新。</p><div class="toolbar"><button class="btn primary" id="pall">▶ 播放全部可播</button></div><div id="list"><div class="empty">加载中…</div></div>';
+      const r = await API.get('/api/daily?limit=30'); viewRows = r.songs;
+      $('#list').innerHTML = songTable(r.songs); bindSongs($('#list'), r.songs);
+      $('#pall').onclick = async () => { const ok = r.songs.filter(s => s.playable); if (!ok.length) return toast('全都不可播', true); await playSong(ok[0]); for (const s of ok.slice(1)) await API.post('/api/queue', { encryptedId: s.id, originalId: s.originalId }); toast(`已排队 ${ok.length} 首`); loadQueueCount(); };
+    } else if (view === 'fm') {
+      c.innerHTML = '<h2>私人 FM</h2><p class="desc">场景漫游，每次给几首；听完再要。</p><div class="toolbar"><button class="btn primary" id="more">📻 再来一批</button><button class="btn" id="pall">▶ 从头播放</button></div><div id="list"><div class="empty">加载中…</div></div>';
+      const load = async () => {
+        const r = await API.get('/api/fm?limit=6'); fmSongs = r.songs;
+        $('#list').innerHTML = songTable(fmSongs); bindSongs($('#list'), fmSongs);
+      };
+      let fmSongs = []; await load();
+      $('#more').onclick = load;
+      $('#pall').onclick = async () => { const ok = fmSongs.filter(s => s.playable); if (!ok.length) return; await playSong(ok[0]); for (const s of ok.slice(1)) await API.post('/api/queue', { encryptedId: s.id, originalId: s.originalId }); toast(`已排队 ${ok.length} 首到 FM`); };
+    } else if (view === 'liked') {
+      c.innerHTML = '<h2>红心歌单</h2><p class="desc">按收藏时间倒序；灰掉的无版权。</p><div id="list"><div class="empty">加载中…</div></div>';
+      const r = await API.get('/api/liked?limit=100'); viewRows = r.songs;
+      $('#list').innerHTML = `<p class="desc">${esc(r.playlist?.name || '')} · 可播 ${r.playable} / ${r.songs.length}</p>` + songTable(r.songs); bindSongs($('#list'), r.songs);
+    } else if (view === 'playlists') {
+      c.innerHTML = '<h2>我的歌单</h2><div class="toolbar"><button class="btn" id="tabc" class="on">我创建的</button><button class="btn" id="tabs">我收藏的</button></div><div class="grid" id="grid"><div class="empty">加载中…</div></div>';
+      const loadPl = async kind => {
+        document.querySelectorAll('.toolbar .btn').forEach(b => b.classList.remove('on')); $(kind === 'created' ? '#tabc' : '#tabs').classList.add('on');
+        const r = await API.get('/api/playlists/' + kind);
+        $('#grid').innerHTML = r.playlists.length ? r.playlists.map((p, i) => `<div class="card" data-i="${i}">
+          ${p.cover ? `<img loading="lazy" src="${esc(p.cover)}">` : '<img>'}<div class="b"><div class="t">${esc(p.name)}</div><div class="s">${p.trackCount ?? '?'} 首</div>
+          <div class="p"><a href="${p.url}" target="_blank" style="color:var(--muted);font-size:12px">打开 ↗</a><button data-open>打开</button></div></div></div>`).join('') : '<div class="empty">没有歌单</div>';
+        $('#grid').querySelectorAll('.card').forEach(el => el.querySelector('[data-open]').onclick = () => openPlaylist(r.playlists[+el.dataset.i]));
+      };
+      $('#tabc').onclick = () => loadPl('created'); $('#tabs').onclick = () => loadPl('collected'); await loadPl('created');
+    } else if (view === 'history') {
+      c.innerHTML = '<h2>最近播放</h2><div id="list"><div class="empty">加载中…</div></div>';
+      const r = await API.get('/api/history?limit=100'); viewRows = r.songs;
+      $('#list').innerHTML = songTable(r.songs); bindSongs($('#list'), r.songs);
+    } else if (view === 'queue') {
+      c.innerHTML = '<h2>播放队列</h2><div class="toolbar"><button class="btn" id="clr">清空</button></div><div id="list"><div class="empty">加载中…</div></div>';
+      const r = await API.get('/api/queue');
+      const items = r.items || (r.queue || []).map((q, i) => ({ index: i + 1, title: q.label, current: !!q.current, raw: q }));
+      const canJump = state && state.backend === 'community';
+      $('#list').innerHTML = items.length ? '<div class="songs">' + items.map((q, i) => `
+        <div class="srow${q.current ? ' playing' : ''}" data-q="${i}"${canJump ? ' style="cursor:pointer" title="点击播放这一首"' : ''}>
+          <div class="n">${q.current ? '▶' : (q.index ?? i + 1)}</div>
+          <div class="name">${esc(q.name || q.title || '')}</div>
+          <div class="ar">${esc(q.artist || '')}</div>
+          <div class="du">${q.duration ? fmt(q.duration) : ''}</div>
+          <div class="act">${canJump ? '<button data-jump>播放</button>' : ''}</div>
+        </div>`).join('') + '</div>' : '<div class="empty">队列为空</div>';
+      if (canJump) $('#list').querySelectorAll('[data-q]').forEach(el => el.onclick = async () => {
+        const i = +el.dataset.q; busy(true);
+        try { const x = await API.post('/api/queue/jump', { index: i }); state = x.state; paintPlayer(); await render(); }
+        catch (e) { toast(e.message, true); }
+        busy(false);
+      });
+      $('#clr').onclick = async () => { await API.post('/api/queue/clear'); render(); loadQueueCount(); };
+    } else if (view === 'settings') {
+      await renderSettings();
+    } else if (view === 'console') {
+      const isOfficial = state && state.backend === 'official';
+      if (isOfficial) {
+        c.innerHTML = `<h2>CLI 控制台</h2><p class="desc">直接调 <code>ncm-cli</code>（任何命令，JSON 输出）。常用：</p>
+        <div class="console"><div class="chips">
+          ${['login --check', 'config list', 'state', 'queue', 'user listen-ranking --type 1 --limit 10', 'playlist radar',
+            'recommend heartbeat --playlistId LIKED --songId CURRENT --count 10', 'song lyric --songId CURRENT'].map(x => `<button data-c="${esc(x)}">${esc(x)}</button>`).join('')}
+        </div>
+        <div class="row"><input id="cmd" placeholder='例如：search song --keyword "晴天" --limit 5' spellcheck="false"><button class="btn primary" id="run">运行</button></div>
+        <pre id="out">—</pre></div>`;
+      } else {
+        c.innerHTML = `<h2>API 控制台</h2><p class="desc">直接调本地 <code>api-enhanced</code> 的路由（自动带上你的登录 cookie）。常用：</p>
+        <div class="console"><div class="chips">
+          ${['/song/detail?ids=3446271874', '/song/url/v1?id=3446271874&level=hires', '/user/account', '/user/playlist?uid=U&limit=5',
+            '/recommend/songs?limit=5', '/personal_fm?limit=3', '/playlist/detail?id=151843381', '/login/status'].map(x => `<button data-c="${esc(x)}">${esc(x)}</button>`).join('')}
+        </div>
+        <div class="row"><input id="cmd" placeholder="/song/detail?ids=3446271874" spellcheck="false"><button class="btn primary" id="run">请求</button></div>
+        <pre id="out">—</pre></div>`;
+      }
+      const run = async cmd => {
+        $('#out').textContent = '…';
+        try {
+          if (isOfficial) {
+            const args = cmd.match(/(?:[^\s"]+|"[^"]*")+/g)?.map(a => a.replace(/^"|"$/g, '')) || [];
+            $('#out').textContent = JSON.stringify(await API.post('/api/cli', { args }), null, 2);
+          } else {
+            $('#out').textContent = JSON.stringify(await API.get('/api/raw?path=' + encodeURIComponent(cmd)), null, 2);
+          }
+        } catch (e) { $('#out').textContent = '✗ ' + e.message; }
+      };
+      $('#run').onclick = () => run($('#cmd').value.trim());
+      $('#cmd').onkeydown = e => { if (e.key === 'Enter') run($('#cmd').value.trim()); };
+      c.querySelectorAll('.chips button').forEach(b => b.onclick = async () => {
+        let cmd = b.dataset.c;
+        if (cmd.includes('LIKED')) { const r = await API.get('/api/liked?limit=1'); cmd = cmd.replace('LIKED', r.playlist.id); }
+        if (cmd.includes('CURRENT')) { if (!state) state = await API.get('/api/state'); const m = /歌曲 ID: ([0-9A-F]{32})/.exec(JSON.stringify(await API.get('/api/queue'))); if (m) cmd = cmd.replace('CURRENT', m[1]); else return toast('没有在播放的歌', true); }
+        if (cmd.includes('uid=U')) cmd = cmd.replace('uid=U', 'uid=' + (acct?.uid || ''));
+        $('#cmd').value = cmd; run(cmd);
+      });
+    } else if (view === 'lyrics') {
+      c.innerHTML = '<h2>歌词</h2><div class="lyr" id="lyr"><div class="none">加载中…</div></div>';
+      const sid = args.songId || state?.songId;
+      let err = null;
+      if (sid) { try { lyric = await API.get('/api/lyric?id=' + sid); } catch (e) { lyric = null; err = e.message; } }
+      if (!lyric || !lyric.lines || !lyric.lines.length) {
+        const why = err ? '✗ ' + esc(err) : (sid ? '这首歌没有滚动歌词（纯音乐或未提供）。' : '当前没有在播放的歌。');
+        $('#lyr').innerHTML = `<div class="none">${why}</div>`;
+        if (state?.title) c.insertAdjacentHTML('afterbegin', `<p class="desc">${esc(state.title)}</p>`);
+      } else { $('#lyr').innerHTML = lyric.lines.map(l => `<div class="ln" data-t="${l.t}">${esc(l.text)}${l.trans ? `<div class="tr">${esc(l.trans)}</div>` : ''}</div>`).join(''); paintLyric(); }
+    }
+  } catch (e) { c.innerHTML = `<div class="empty">✗ ${esc(e.message)}</div>`; }
+}
+
+async function openPlaylist(p) {
+  view = 'playlists';
+  const c = $('#content');
+  c.innerHTML = `<h2>${esc(p.name)}</h2><p class="desc">${p.trackCount ?? ''} 首 · <a href="${p.url}" target="_blank">在网易云打开 ↗</a></p>
+    <div class="toolbar"><button class="btn primary" id="pall">▶ 播放整个歌单</button><button class="btn" id="back">← 返回</button></div><div id="list"><div class="empty">加载中…</div></div>`;
+  $('#back').onclick = () => render();
+  const r = await API.get('/api/playlist?id=' + encodeURIComponent(p.id) + '&limit=200');
+  const rows = r.songs; viewRows = rows;
+  $('#list').innerHTML = `<p class="desc">可播 ${r.playable} / ${rows.length}</p>` + songTable(rows); bindSongs($('#list'), rows);
+  $('#pall').onclick = async () => {
+    busy(true);
+    try { const x = await API.post('/api/playlist/play', { id: p.id }); state = x.state; paintPlayer(); toast('▶ ' + (x.state.title || p.name)); }
+    catch (e) { toast(e.message, true); }
+    busy(false);
+  };
+}
+
+/* ───────── settings: backend + account ───────── */
+async function loadBackend() {
+  try {
+    backendInfo = await API.get('/api/backend');
+    acct = (backendInfo.backends.find(b => b.current) || {}).account || null;
+  } catch (e) { backendInfo = null; }
+  paintAccount();
+}
+
+function paintAccount() {
+  const el = $('#acctline'); if (!el) return;
+  const b = backendInfo && backendInfo.backends.find(x => x.current);
+  if (!b) { el.textContent = ''; return; }
+  const who = acct && acct.logged_in
+    ? `<b>${esc(acct.nickname || ('uid ' + acct.uid))}</b>${acct.vipType ? ' · 会员' : ''}`
+    : '<span class="d warn"></span>未登录';
+  el.innerHTML = `<span class="d ok"></span>${esc(b.name)}<br>${who}`;
+}
+
+async function renderSettings() {
+  const c = $('#content');
+  await loadBackend();
+  if (!backendInfo) { c.innerHTML = '<h2>后端与账号</h2><div class="empty">✗ 读不到后端信息</div>'; return; }
+  const cur = backendInfo.backends.find(b => b.current) || {};
+  const card = b => {
+    const a = b.account || {};
+    return `<div class="opt${b.current ? ' on' : ''}">
+      <div class="h">${esc(b.name)}${b.current ? '<span class="tag">当前</span>' : ''}</div>
+      <div class="s">${esc(b.summary)}</div>
+      <div class="acct">${a.logged_in
+        ? `${a.avatar ? `<img src="${esc(a.avatar)}" alt="">` : ''}<div><b>${esc(a.nickname || '')}</b>
+             <div style="color:var(--muted);font-size:12px">uid ${a.uid ?? '?'}${a.vipType ? ' · 会员' : ''}</div></div>`
+        : `<span style="color:var(--muted)">未登录${a.error ? ' — ' + esc(a.error) : ''}</span>`}</div>
+      <div class="row">
+        ${b.current ? '' : `<button class="btn primary" data-switch="${b.id}">切换到这个后端</button>`}
+        ${b.current ? '<button class="btn" data-qr>扫码登录 / 换账号</button>' : ''}
+        ${b.current && b.id === 'community' ? '<button class="btn" data-refresh>刷新登录态</button>' : ''}
+        ${b.current ? '<button class="btn" data-logout>退出登录</button>' : ''}
+      </div>
+      ${b.current ? '<div id="qrbox"></div>' : ''}
+    </div>`;
+  };
+  const qs = backendInfo.qualities || {};
+  c.innerHTML = `<h2>后端与账号</h2>
+    <p class="desc">ncm-web v${esc(backendInfo.version || '')} · 当前「${esc(cur.name || '')}」。两个后端共用同一套界面和 <code>ncm-web</code> API；切换会先停止播放。</p>
+    <div class="cards">${backendInfo.backends.map(card).join('')}
+      <div class="opt"><div class="h">音质（社区后端）</div>
+        <div class="s">蓝牙传输本身是有损的，320k 已足够；无损只在有线/高清编码时才有意义。改完对下一首生效。</div>
+        <div class="row"><select id="quality" class="btn">${Object.entries(qs).map(([k, v]) => `<option value="${k}"${k === backendInfo.quality ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>
+        <button class="btn" id="qsave">保存</button></div></div>
+    </div>`;
+
+  const sw = c.querySelector('[data-switch]');
+  if (sw) sw.onclick = async () => {
+    sw.disabled = true; sw.textContent = '切换中…';
+    try {
+      await API.post('/api/backend', { id: sw.dataset.switch });
+      state = await API.get('/api/state'); paintPlayer(); lyric = null;
+      toast('已切换后端');
+      await renderSettings();
+    } catch (e) { toast(e.message, true); sw.disabled = false; sw.textContent = '切换到这个后端'; }
+  };
+  if (c.querySelector('[data-qr]')) c.querySelector('[data-qr]').onclick = startQr;
+  if (c.querySelector('[data-refresh]')) c.querySelector('[data-refresh]').onclick = async () => {
+    try { toast((await API.post('/api/login/refresh')).message || '已刷新'); await renderSettings(); }
+    catch (e) { toast(e.message, true); }
+  };
+  if (c.querySelector('[data-logout]')) c.querySelector('[data-logout]').onclick = async () => {
+    if (!confirm('退出登录会删除本地登录态（社区后端会删掉 cookie 文件），确定？')) return;
+    try { toast((await API.post('/api/logout')).message || '已退出'); await renderSettings(); }
+    catch (e) { toast(e.message, true); }
+  };
+  const qsave = $('#qsave');
+  if (qsave) qsave.onclick = async () => {
+    try { await API.post('/api/backend/config', { quality: $('#quality').value }); toast('已保存音质设置'); await loadBackend(); }
+    catch (e) { toast(e.message, true); }
+  };
+}
+
+async function startQr() {
+  const box = $('#qrbox'); if (!box) return;
+  box.innerHTML = '<div class="qr"><div class="st">正在获取二维码…</div></div>';
+  let r;
+  try { r = await API.post('/api/login/qr'); }
+  catch (e) { box.innerHTML = `<div class="qr"><div class="st">✗ ${esc(e.message)}</div></div>`; return; }
+  box.innerHTML = `<div class="qr">
+    ${r.img ? `<img src="${r.img}" alt="登录二维码">` : ''}
+    <div class="st">用「网易云音乐」App 扫码登录
+      ${r.url ? `<br><a href="${esc(r.url)}" target="_blank">${esc(r.url)}</a>` : ''}
+      <br><span id="qrst">等待扫码…</span></div></div>`;
+  if (qrTimer) clearInterval(qrTimer);
+  const label = { waiting: '等待扫码…', scanned: '已扫码，请在手机上确认', ok: '✓ 登录成功', expired: '✗ 二维码已过期，请重新点击「扫码登录」' };
+  qrTimer = setInterval(async () => {
+    let s;
+    try { s = await API.get('/api/login/status?key=' + encodeURIComponent(r.key || '')); }
+    catch (e) { return; }
+    const el = $('#qrst'); if (el) el.textContent = label[s.status] || s.message || '';
+    if (s.status === 'ok' || s.status === 'expired') { clearInterval(qrTimer); qrTimer = null; }
+    if (s.status === 'ok') { toast('登录成功'); await renderSettings(); }
+  }, 2000);
+}
+
+/* ───────── player bar ───────── */
+function paintPlayer() {
+  if (!state) return;
+  const playing = state.status === 'playing';
+  $('#bplay').textContent = playing ? '❚❚' : '▶';
+  $('#npname').textContent = state.songName || state.title || '未在播放';
+  $('#npar').textContent = state.songArtist || '';
+  $('#pos').textContent = fmts(state.position);
+  $('#dur').textContent = state.duration ? fmts(state.duration) : '';
+  $('#barfill').style.width = state.duration ? `${100 * state.position / state.duration}%` : '0';
+  const mode = state.mode || 'list';
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  if (state.volume != null && document.activeElement !== $('#vol')) $('#vol').value = Math.round(state.volume);
+  const img = $('#npimg');
+  if (state.cover && img.getAttribute('src') !== state.cover) img.src = state.cover;
+  else if (!state.cover) img.removeAttribute('src');
+  const sp = state.speaker;
+  $('#spk').innerHTML = sp == null ? '' : `<span class="d ${sp.hold.length ? 'hold' : (sp.ble ? 'ok' : '')}"></span>音箱 ${sp.hold.length ? '放歌中' : (sp.ble ? '已连' : '断开')}`;
+  if (view === 'lyrics' && lyric && lyric.lines) paintLyric();
+}
+function paintLyric() {
+  if (!lyric || !lyric.lines) return;
+  const pos = state?.position || 0;
+  let idx = -1;
+  lyric.lines.forEach((l, i) => { if (l.t <= pos) idx = i; });
+  const c = $('#lyr'); if (!c) return;
+  const els = c.querySelectorAll('.ln');
+  els.forEach((el, i) => el.classList.toggle('on', i === idx));
+  if (idx >= 0) {
+    // scroll only the lyrics container, not the page (scrollIntoView drags the outer content pane)
+    const el = els[idx], top = el.offsetTop - c.clientHeight / 2 + el.clientHeight / 2;
+    c.scrollTop = Math.max(0, top);
+  }
+}
+
+async function poll() {
+  try {
+    const prevId = state?.songId;
+    state = await API.get('/api/state');
+    paintPlayer();
+    // Lyrics follow the song actually on (by id), not a title guess.
+    if (view === 'lyrics' && state.songId && state.songId !== prevId) { lyric = null; await render({}); }
+    $('#foot').innerHTML = `<span class="dot ok"></span>${state.backend === 'official' ? 'ncm-cli' : 'api-enhanced'} 已连接 · ${state.queueLength ?? 0} 首`;
+    $('#qcount').textContent = state.queueLength ? state.queueLength : '';
+  } catch (e) {
+    $('#foot').innerHTML = `<span class="dot warn"></span>${esc(e.message)} · 2 s 后重试`;
+  }
+}
+async function loadQueueCount() { try { const r = await API.get('/api/queue'); $('#qcount').textContent = r.total || ''; } catch {} }
+
+/* controls */
+$('#bplay').onclick = async () => { if (!state) return; await API.post(state.status === 'playing' ? '/api/pause' : '/api/resume'); poll(); };
+$('#bnext').onclick = async () => { await API.post('/api/next'); poll(); };
+$('#bprev').onclick = async () => { await API.post('/api/prev'); poll(); };
+document.querySelectorAll('.modes button').forEach(b => b.onclick = async () => { const r = await API.post('/api/mode', { mode: b.dataset.mode }); toast(r.label); poll(); });
+$('#mshuffle').onclick = () => document.querySelector('[data-mode="shuffle"]').click();
+$('#mone').onclick = () => document.querySelector('[data-mode="one"]').click();
+$('#vol').oninput = async e => { await API.post('/api/volume', { level: +e.target.value }); };
+$('#bar').onclick = async e => { if (!state?.duration) return; const r = e.currentTarget.getBoundingClientRect(); await API.post('/api/seek', { seconds: Math.round((e.clientX - r.left) / r.width * state.duration) }); poll(); };
+$('#searchform').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('#q').value.trim(); if (!q) return;
+  busy(true);
+  try { const r = await API.post('/api/play/query', { q }); state = r.state; paintPlayer(); toast(`▶ ${r.song.name} — ${r.song.artist}`); }
+  catch (err) { toast(err.message, true); view = 'search'; }
+  busy(false);
+};
+document.querySelectorAll('.nav button').forEach(b => b.onclick = () => { view = b.dataset.v; render(); });
+
+poll(); setInterval(poll, 2000);
+loadBackend();
+render();
+</script>
+</body>
+</html>
