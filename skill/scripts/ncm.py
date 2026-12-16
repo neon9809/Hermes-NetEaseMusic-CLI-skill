@@ -174,6 +174,8 @@ def cmd_now(_a) -> int:
     ensure_service()
     st = call("/api/state")
     print(f'{st.get("status", "?"):<8} {st.get("title") or "（没在播）"}  {st.get("progress") or ""}'.rstrip())
+    if st.get("error"):
+        print(f'! {st["error"]}')
     print(f'后端 {st.get("backend")} · 模式 {st.get("mode")} · 队列 {st.get("queueLength")} 首 · 音量 {st.get("volume")}')
     sp = st.get("speaker")
     if isinstance(sp, dict):

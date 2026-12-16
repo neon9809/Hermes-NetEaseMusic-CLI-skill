@@ -255,7 +255,7 @@ const API = {
   async _j(r) { const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || r.statusText); return j; },
 };
 
-let view = 'search', state = null, lyric = null, timer = null, searchRows = [], viewRows = [];
+let view = 'search', state = null, lyric = null, timer = null, searchRows = [], viewRows = [], lastErr = null;
 let acct = null, backendInfo = null, qrKey = null, qrTimer = null;
 const fmt = ms => { const s = Math.floor((ms || 0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const fmts = s => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
@@ -575,7 +575,8 @@ function paintPlayer() {
   const playing = state.status === 'playing';
   $('#bplay').textContent = playing ? '❚❚' : '▶';
   $('#npname').textContent = state.songName || state.title || '未在播放';
-  $('#npar').textContent = state.songArtist || '';
+  $('#npar').textContent = state.error || state.songArtist || '';
+  $('#npar').style.color = state.error ? 'var(--red2)' : '';
   $('#pos').textContent = fmts(state.position);
   $('#dur').textContent = state.duration ? fmts(state.duration) : '';
   $('#barfill').style.width = state.duration ? `${100 * state.position / state.duration}%` : '0';
@@ -609,6 +610,8 @@ async function poll() {
     const prevId = state?.songId;
     state = await API.get('/api/state');
     paintPlayer();
+    if (state.error && state.error !== lastErr) toast(state.error, true);
+    lastErr = state.error || null;
     // Lyrics follow the song actually on (by id), not a title guess.
     if (view === 'lyrics' && state.songId && state.songId !== prevId) { lyric = null; await render({}); }
     $('#foot').innerHTML = `<span class="dot ok"></span>${state.backend === 'official' ? 'ncm-cli' : 'api-enhanced'} 已连接 · ${state.queueLength ?? 0} 首`;

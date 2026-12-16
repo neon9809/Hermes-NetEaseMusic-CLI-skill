@@ -1,7 +1,7 @@
 ---
 name: music-playback
 description: Use when 放歌/搜歌/控制播放/歌词/播放模式，或用改 ncm-web 网页端。
-version: 0.2.0
+version: 0.2.1
 author: neon9809
 license: MIT
 platforms: [macos, linux]
@@ -117,6 +117,7 @@ python3 scripts/ncm-web.py --host 0.0.0.0  # 暴露到局域网
 - 判断「在播」只看 `state.status == playing` + `title`，**不要信 play 接口的返回值**（两个后端都已内建「起播后轮询确认」）。
 - `playable` 的两套判定不一样：官方看 `visible`（授权），社区看 privilege 的 `plLevel != none`（有没有音源）。灰掉的歌不要入队，试了就是白报错。
 - 歌词/封面都按 **songId** 走，不要用标题反查（同名歌会带偏）。
+- **播放中途出错不再自己续播（0.2.1）**：mpv `end-file` 报错时先查 `audio-device` 是否还在 mpv 的 `audio-device-list` 里——不在 = 输出设备消失（蓝牙音箱断开/重启）→ 停播并写 `state.error`（「音频输出设备不可用（音箱断开或重启）——已停止，不会自动重播」），队列保留、不重试；设备还在的其他错误：队列 >1 首才跳到下一首，单曲队列也停播报错。`state.error` 非空时网页端顶栏红字 + toast 一次、`ncm.py now` 打印 `! …`；用户点播放（`/api/resume`）会用新 URL 重新起播当前这首。
 
 **社区后端**
 

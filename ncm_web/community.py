@@ -69,6 +69,7 @@ class CommunityBackend:
         self._loading = False      # loadfile sent, file-loaded not yet seen
         self._loaded = threading.Event()
         self._load_err = None
+        self._play_err = None      # why playback stopped on its own (device gone / stream died)
         self.player = M.Player(C.MPV_SOCK, C.HOME / "mpv.log", cfg.get("mpv_bin") or "")
         self.player.on_event = self._on_event
         self._restore()
@@ -212,6 +213,7 @@ class CommunityBackend:
         with self.lock:
             self._loading = True
             self._load_err = None
+            self._play_err = None
             self._loaded.clear()
             s["trial"] = bool(info.get("freeTrialInfo"))
         ok, _ = self.player.cmd(["loadfile", info["url"], "replace"])
@@ -249,8 +251,33 @@ class CommunityBackend:
                 if was_loading:
                     self._load_err = ev.get("file_error") or reason
                     self._loaded.set()
-                else:
+                elif self._output_device_gone():
+                    # Not a bad stream: the audio output device vanished (a Bluetooth speaker that
+                    # disconnected or rebooted). Never auto-advance here — that is how music came
+                    # back on by itself after a speaker reboot. Stop and tell the user.
+                    self._fail_play("音频输出设备不可用（音箱断开或重启）——已停止，不会自动重播")
+                elif len(self.q) > 1:
                     self._advance(1)   # stream died mid-play → skip to the next track
+                else:
+                    self._fail_play(f"播放中断：{ev.get('file_error') or reason}——已停止，不会自动重播")
+
+    def _output_device_gone(self) -> bool:
+        """True when mpv's configured output device is no longer offered (CoreAudio drops a
+        Bluetooth sink when the speaker goes away). Read-only mpv queries, no side effects."""
+        want = self.player.prop("audio-device")
+        if not want or want == "auto":
+            return False
+        lst = self.player.prop("audio-device-list")
+        if not isinstance(lst, list) or not lst:
+            return False
+        return not any(isinstance(d, dict) and d.get("name") == want for d in lst)
+
+    def _fail_play(self, message: str) -> None:
+        """Leave the queue/position intact, remember `message` for state(), stop here."""
+        with self.lock:
+            self._play_err = message
+            self._loading = False
+        print(f"[play-error] {message}", flush=True)
 
     def _advance(self, step: int) -> None:
         with self.lock:
@@ -300,8 +327,10 @@ class CommunityBackend:
         with self.lock:
             q, pos, mode = list(self.q), self.pos, self.mode
             loading = self._loading
+            play_err = self._play_err
         st = {"status": "stopped", "title": None, "position": 0, "duration": 0, "progress": f"{M.hms(0)} / {M.hms(0)}",
-              "volume": None, "currentIndex": pos, "queueLength": len(q), "mode": mode, "backend": self.id}
+              "volume": None, "currentIndex": pos, "queueLength": len(q), "mode": mode, "backend": self.id,
+              "error": play_err}
         if self.player.alive():
             st["volume"] = self.player.prop("volume")
             if 0 <= pos < len(q):
@@ -364,7 +393,7 @@ class CommunityBackend:
             self.player.cmd(["stop"])
             self.player.set("pause", False)
         with self.lock:
-            self.q, self.pos, self._loading = [], -1, False
+            self.q, self.pos, self._loading, self._play_err = [], -1, False, None
         self._save()
         return {"ok": True, "message": "已停止播放"}
 
